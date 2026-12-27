@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 
 public class RuMap implements ClientModInitializer {
     public static MapData data;
@@ -77,18 +78,63 @@ public class RuMap implements ClientModInitializer {
 
     private void renderHud(GuiGraphicsExtractor g) {
         Minecraft mc = Minecraft.getInstance();
-        if (!showMinimap || data == null || mc.player == null || mc.gui.screen() instanceof WorldMapScreen
+        if (data == null || mc.player == null || mc.gui.screen() instanceof WorldMapScreen
                 || mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) {
             return;
         }
-        int size = 96;
-        int left = g.guiWidth() - size - 6;
-        int top = 6;
-        g.fill(left - 2, top - 2, left + size + 2, top + size + 2, 0xFF000000);
-        MapRenderer.draw(g, data, left, top, size, size, mc.player.getX(), mc.player.getZ(), zoom, false);
-        g.centeredText(mc.font, "С", left + size / 2, top + 2, 0xFFFF5555);
-        g.centeredText(mc.font,
-                Component.translatable("rumap.coords", mc.player.getBlockX(), mc.player.getBlockZ()),
-                left + size / 2, top + size + 5, 0xFFFFFFFF);
+        Settings settings = Settings.get();
+        if (settings.worldMarkers) renderWorldMarkers(g, mc);
+        if (!showMinimap) return;
+
+        int size = Settings.SIZES[settings.size];
+        int border = 10;
+        int left = g.guiWidth() - size - border - 4;
+        int top = border + 4;
+
+        // Рамка: тёмная кромка, деревянная полоса, тёмная кромка.
+        g.fill(left - border, top - border, left + size + border, top + size + border, 0xFF1E140B);
+        g.fill(left - border + 1, top - border + 1, left + size + border - 1, top + size + border - 1, 0xFF6B4A2A);
+        g.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xFF1E140B);
+
+        float angle = settings.rotate ? (float) -Math.toRadians(mc.player.getYRot() + 180f) : 0f;
+        MapRenderer.draw(g, data, left, top, size, size, mc.player.getX(), mc.player.getZ(), zoom, angle, false);
+
+        // Стороны света на рамке.
+        String[] letters = {"С", "В", "Ю", "З"};
+        float midX = left + size / 2f;
+        float midY = top + size / 2f;
+        float reach = size / 2f + border / 2f;
+        for (int i = 0; i < 4; i++) {
+            double a = angle + i * Math.PI / 2;
+            double x = Math.sin(a);
+            double y = -Math.cos(a);
+            double k = reach / Math.max(Math.abs(x), Math.abs(y));
+            g.centeredText(mc.font, letters[i], (int) Math.round(midX + x * k), (int) Math.round(midY + y * k) - 4,
+                    i == 0 ? 0xFFFF5555 : 0xFFFFFFFF);
+        }
+
+        Component coords = Component.translatable("rumap.coords", mc.player.getBlockX(), mc.player.getBlockZ());
+        int textX = Math.min((int) midX, g.guiWidth() - mc.font.width(coords) / 2 - 2);
+        g.centeredText(mc.font, coords, textX, top + size + border + 3, 0xFFFFFFFF);
+    }
+
+    /** Значки меток прямо в мире: имя и расстояние. */
+    private void renderWorldMarkers(GuiGraphicsExtractor g, Minecraft mc) {
+        var camera = mc.gameRenderer.mainCamera();
+        Vec3 eye = camera.position();
+        var forward = camera.forwardVector();
+        for (Waypoint w : data.waypoints) {
+            if (!w.visible) continue;
+            Vec3 target = new Vec3(w.x + 0.5, w.y + 1.0, w.z + 0.5);
+            Vec3 to = target.subtract(eye);
+            if (to.x * forward.x() + to.y * forward.y() + to.z * forward.z() <= 0.1) continue; // за спиной
+            Vec3 ndc = mc.gameRenderer.projectPointToScreen(target);
+            if (Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) continue;
+            int x = (int) ((ndc.x + 1) / 2 * g.guiWidth());
+            int y = (int) ((1 - ndc.y) / 2 * g.guiHeight());
+            g.fill(x - 3, y - 3, x + 3, y + 3, 0xFF000000);
+            g.fill(x - 2, y - 2, x + 2, y + 2, w.argb());
+            g.centeredText(mc.font, w.name + " (" + (int) to.length() + " м)", x, y - 14, w.argb());
+        }
     }
 }

@@ -30,14 +30,17 @@ public class MapData {
     public static final int SIZE = 256;
 
     public static class Region {
-        final NativeImage image;
+        final NativeImage raw;    // данные о местности, сохраняются на диск
+        final NativeImage image;  // то, что видно на экране
         final TextureResources texture;
         final Identifier id;
+        int style = -1;
         boolean needsUpload = true;
         boolean needsSave = false;
 
-        Region(NativeImage image, Identifier id) {
-            this.image = image;
+        Region(NativeImage raw, Identifier id) {
+            this.raw = raw;
+            this.image = new NativeImage(SIZE, SIZE, true);
             this.id = id;
             var device = RenderSystem.getDevice();
             // 5 = копирование в текстуру + чтение шейдером (как у ванильных карт)
@@ -47,16 +50,11 @@ public class MapData {
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         }
 
-        void upload() {
-            if (!needsUpload) return;
-            image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
-            needsUpload = false;
-        }
-
         void close() {
             Minecraft.getInstance().getTextureManager().release(id);
             texture.close();
             image.close();
+            raw.close();
         }
     }
 
@@ -101,7 +99,7 @@ public class MapData {
 
         NativeImage image = null;
         if (!missing.contains(k)) {
-            Path file = dir.resolve(rx + "_" + rz + ".png");
+            Path file = dir.resolve("v2").resolve(rx + "_" + rz + ".png");
             if (Files.exists(file)) {
                 try (InputStream in = Files.newInputStream(file)) {
                     image = NativeImage.read(in);
@@ -121,26 +119,57 @@ public class MapData {
         return r;
     }
 
-    public void setPixel(int x, int z, int argb) {
+    private int rawAt(int x, int z) {
+        Region r = regions.get(pack(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE)));
+        return r == null ? 0 : r.raw.getPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE));
+    }
+
+    private void repaint(int x, int z) {
+        Region r = regions.get(pack(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE)));
+        if (r == null) return;
+        int color = MapStyle.color(Settings.get().style, rawAt(x, z), rawAt(x, z - 1), rawAt(x - 1, z));
+        r.image.setPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE), color);
+        r.needsUpload = true;
+    }
+
+    public void set(int x, int z, int value) {
         Region r = region(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE), true);
         int px = Math.floorMod(x, SIZE);
         int pz = Math.floorMod(z, SIZE);
-        if (r.image.getPixel(px, pz) != argb) {
-            r.image.setPixel(px, pz, argb);
-            r.needsUpload = true;
+        if (r.raw.getPixel(px, pz) != value) {
+            r.raw.setPixel(px, pz, value);
             r.needsSave = true;
+            repaint(x, z);
+            repaint(x, z + 1);
+            repaint(x + 1, z);
+        }
+    }
+
+    /** Перед отрисовкой: перекрашивает участок при смене стиля и отправляет его в видеокарту. */
+    public void prepare(Region r, int rx, int rz) {
+        int style = Settings.get().style;
+        if (r.style != style) {
+            r.style = style;
+            for (int x = 0; x < SIZE; x++) {
+                for (int z = 0; z < SIZE; z++) repaint(rx * SIZE + x, rz * SIZE + z);
+            }
+        }
+        if (r.needsUpload) {
+            r.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), r.texture.texture());
+            r.needsUpload = false;
         }
     }
 
     public void save() {
         try {
-            Files.createDirectories(dir);
+            Path tiles = dir.resolve("v2");
+            Files.createDirectories(tiles);
             for (Map.Entry<Long, Region> e : regions.entrySet()) {
                 Region r = e.getValue();
                 if (!r.needsSave) continue;
                 int rx = (int) (e.getKey() >> 32);
                 int rz = e.getKey().intValue();
-                r.image.writeToFile(dir.resolve(rx + "_" + rz + ".png"));
+                r.raw.writeToFile(tiles.resolve(rx + "_" + rz + ".png"));
                 r.needsSave = false;
             }
         } catch (IOException e) {

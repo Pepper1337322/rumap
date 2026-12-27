@@ -31,22 +31,34 @@ public class WorldMapScreen extends Screen {
             centered = true;
         }
         int y = height - 26;
-        button("rumap.waypoints", width / 2 - 182, y, b -> minecraft.gui.setScreen(new WaypointListScreen(this, data)));
-        button("rumap.to_player", width / 2 - 90, y, b -> {
+        int x = width / 2 - 194;
+        button("rumap.waypoints", x, y, b -> minecraft.gui.setScreen(new WaypointListScreen(this, data)));
+        button("rumap.settings", x + 78, y, b -> minecraft.gui.setScreen(new SettingsScreen(this)));
+        button("rumap.to_player", x + 156, y, b -> {
             centerX = minecraft.player.getX();
             centerZ = minecraft.player.getZ();
         });
-        Button toSpawn = button("rumap.to_spawn", width / 2 + 2, y, b -> {
+        Button toSpawn = button("rumap.to_spawn", x + 234, y, b -> {
             BlockPos spawn = minecraft.level.getRespawnData().pos();
             centerX = spawn.getX();
             centerZ = spawn.getZ();
         });
         toSpawn.active = minecraft.level.dimension() == Level.OVERWORLD;
-        button("rumap.close", width / 2 + 94, y, b -> onClose());
+        button("rumap.close", x + 312, y, b -> onClose());
     }
 
     private Button button(String key, int x, int y, Button.OnPress action) {
-        return addRenderableWidget(Button.builder(Component.translatable(key), action).bounds(x, y, 88, 20).build());
+        return addRenderableWidget(Button.builder(Component.translatable(key), action).bounds(x, y, 76, 20).build());
+    }
+
+    /** Метка под курсором или null. */
+    private Waypoint waypointAt(double mouseX, double mouseY) {
+        for (Waypoint w : data.waypoints) {
+            double sx = width / 2.0 + (w.x + 0.5 - centerX) * scale;
+            double sy = height / 2.0 + (w.z + 0.5 - centerZ) * scale;
+            if (w.visible && Math.abs(sx - mouseX) <= 6 && Math.abs(sy - mouseY) <= 6) return w;
+        }
+        return null;
     }
 
     private int worldX(double mouseX) {
@@ -59,7 +71,7 @@ public class WorldMapScreen extends Screen {
 
     @Override
     public void extractBackground(GuiGraphicsExtractor g) {
-        MapRenderer.draw(g, data, 0, 0, width, height, centerX, centerZ, scale, true);
+        MapRenderer.draw(g, data, 0, 0, width, height, centerX, centerZ, scale, 0f, true);
         g.fill(0, 0, width, 30, 0xB0000000);
         g.fill(0, height - 32, width, height, 0xB0000000);
         g.centeredText(font, title, width / 2, 5, 0xFFFFFFFF);
@@ -78,6 +90,11 @@ public class WorldMapScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
         if (event.isRightMouse() && event.y() > 30 && event.y() < height - 32) {
+            Waypoint existing = waypointAt(event.x(), event.y());
+            if (existing != null) {
+                minecraft.gui.setScreen(new WaypointEditScreen(this, data, existing));
+                return true;
+            }
             int x = worldX(event.x());
             int z = worldZ(event.y());
             int y = minecraft.player.getBlockY();

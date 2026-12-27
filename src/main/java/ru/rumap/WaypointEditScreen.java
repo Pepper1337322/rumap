@@ -14,6 +14,7 @@ public class WaypointEditScreen extends Screen {
     private EditBox name;
     private String text;
     private int color = 0;
+    private Waypoint existing;
 
     public WaypointEditScreen(Screen parent, MapData data, int x, int y, int z) {
         super(Component.translatable("rumap.new"));
@@ -22,6 +23,13 @@ public class WaypointEditScreen extends Screen {
         this.x = x;
         this.y = y;
         this.z = z;
+    }
+
+    public WaypointEditScreen(Screen parent, MapData data, Waypoint existing) {
+        this(parent, data, existing.x, existing.y, existing.z);
+        this.existing = existing;
+        this.text = existing.name;
+        this.color = existing.color;
     }
 
     @Override
@@ -45,6 +53,13 @@ public class WaypointEditScreen extends Screen {
                 .bounds(width / 2 - 100, height / 2 + 30, 98, 20).build());
         addRenderableWidget(Button.builder(Component.translatable("rumap.cancel"), b -> onClose())
                 .bounds(width / 2 + 2, height / 2 + 30, 98, 20).build());
+        if (existing != null) {
+            addRenderableWidget(Button.builder(Component.translatable("rumap.delete_waypoint"), b -> {
+                data.waypoints.remove(existing);
+                data.saveWaypoints();
+                onClose();
+            }).bounds(width / 2 - 100, height / 2 + 54, 200, 20).build());
+        }
     }
 
     private Component colorLabel() {
@@ -52,13 +67,13 @@ public class WaypointEditScreen extends Screen {
     }
 
     private void save() {
-        Waypoint w = new Waypoint();
+        Waypoint w = existing != null ? existing : new Waypoint();
         w.name = text.isBlank() ? Component.translatable("rumap.new").getString() : text.trim();
         w.x = x;
         w.y = y;
         w.z = z;
         w.color = color;
-        data.waypoints.add(w);
+        if (existing == null) data.waypoints.add(w);
         data.saveWaypoints();
         onClose();
     }

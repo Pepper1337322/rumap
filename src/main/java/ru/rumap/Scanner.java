@@ -31,26 +31,24 @@ public class Scanner {
     private void scan(Minecraft mc, ClientLevel level, MapData data, int cx, int cz) {
         ChunkAccess chunk = level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
         if (chunk == null) return;
-        ChunkAccess north = level.getChunkSource().getChunk(cx, cz - 1, ChunkStatus.FULL, false);
         boolean ceiling = level.dimensionType().hasCeiling();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
         for (int dx = 0; dx < 16; dx++) {
             int x = cx * 16 + dx;
-            int previous = Integer.MIN_VALUE;
-            if (north != null) previous = surface(mc, level, north, pos, x, cz * 16 - 1, ceiling);
             for (int dz = 0; dz < 16; dz++) {
                 int z = cz * 16 + dz;
                 int y = surface(mc, level, chunk, pos, x, z, ceiling);
                 pos.set(x, y, z);
                 MapColor color = chunk.getBlockState(pos).getMapColor(level, pos);
-                MapColor.Brightness shade = MapColor.Brightness.NORMAL;
-                if (previous != Integer.MIN_VALUE) {
-                    if (y > previous) shade = MapColor.Brightness.HIGH;
-                    else if (y < previous) shade = MapColor.Brightness.LOW;
+                if (color == MapColor.NONE) continue;
+                int depth = 0;
+                if (color == MapColor.WATER) {
+                    while (depth < 15 && !chunk.getBlockState(pos.set(x, y - depth, z)).getFluidState().isEmpty()) {
+                        depth++;
+                    }
                 }
-                previous = y;
-                if (color != MapColor.NONE) data.setPixel(x, z, color.calculateARGBColor(shade));
+                data.set(x, z, MapStyle.encode(color.id, y, depth));
             }
         }
     }

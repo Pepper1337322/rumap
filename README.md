@@ -21,6 +21,6 @@
 
 ## Установка
 1. Установите Fabric Loader для 26.4.1 (fabricmc.net).
-2. Положите в `.minecraft/mods` два файла: **Fabric API для 26.4.1** и `rumap-1.1.0.jar`.
+2. Положите в `.minecraft/mods` два файла: **Fabric API для 26.4.1** и `rumap-1.2.0.jar`.
 
 Если сборка упала с ошибкой, пришлите текст ошибки.
