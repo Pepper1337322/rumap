@@ -42,7 +42,7 @@ public class RuMap implements ClientModInitializer {
 
     private static KeyMapping key(String name, int code) {
         return KeyMappingHelper.registerKeyMapping(
-                new KeyMapping("key.rumap." + name, InputConstants.Type.KEYSYM, code, CATEGORY));
+                new KeyMapping("key.rumap." + name, code, CATEGORY));
     }
 
     private void tick(Minecraft mc) {
