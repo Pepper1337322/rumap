@@ -88,7 +88,7 @@ public class RuMap implements ClientModInitializer {
 
         int size = Settings.SIZES[settings.size];
         int border = 10;
-        int left = g.guiWidth() - size - border - 4;
+        int left = border + 4;
         int top = border + 4;
 
         // Рамка: тёмная кромка, деревянная полоса, тёмная кромка.
@@ -114,7 +114,7 @@ public class RuMap implements ClientModInitializer {
         }
 
         Component coords = Component.translatable("rumap.coords", mc.player.getBlockX(), mc.player.getBlockZ());
-        int textX = Math.min((int) midX, g.guiWidth() - mc.font.width(coords) / 2 - 2);
+        int textX = Math.max((int) midX, mc.font.width(coords) / 2 + 2);
         g.centeredText(mc.font, coords, textX, top + size + border + 3, 0xFFFFFFFF);
     }
 
