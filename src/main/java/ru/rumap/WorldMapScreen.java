@@ -1,0 +1,114 @@
+package ru.rumap;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** Карта на весь экран. */
+public class WorldMapScreen extends Screen {
+    private final MapData data;
+    private double centerX, centerZ;
+    private double scale = 1.0;
+    private boolean centered = false;
+
+    public WorldMapScreen(MapData data) {
+        super(Component.translatable("rumap.title"));
+        this.data = data;
+    }
+
+    @Override
+    protected void init() {
+        if (!centered) {
+            centerX = minecraft.player.getX();
+            centerZ = minecraft.player.getZ();
+            centered = true;
+        }
+        int y = height - 26;
+        button("rumap.waypoints", width / 2 - 182, y, b -> minecraft.setScreen(new WaypointListScreen(this, data)));
+        button("rumap.to_player", width / 2 - 90, y, b -> {
+            centerX = minecraft.player.getX();
+            centerZ = minecraft.player.getZ();
+        });
+        Button toSpawn = button("rumap.to_spawn", width / 2 + 2, y, b -> {
+            BlockPos spawn = minecraft.level.getSharedSpawnPos();
+            centerX = spawn.getX();
+            centerZ = spawn.getZ();
+        });
+        toSpawn.active = minecraft.level.dimension() == Level.OVERWORLD;
+        button("rumap.close", width / 2 + 94, y, b -> onClose());
+    }
+
+    private Button button(String key, int x, int y, Button.OnPress action) {
+        return addRenderableWidget(Button.builder(Component.translatable(key), action).bounds(x, y, 88, 20).build());
+    }
+
+    private int worldX(double mouseX) {
+        return (int) Math.floor(centerX + (mouseX - width / 2.0) / scale);
+    }
+
+    private int worldZ(double mouseY) {
+        return (int) Math.floor(centerZ + (mouseY - height / 2.0) / scale);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        MapRenderer.draw(g, data, 0, 0, width, height, centerX, centerZ, scale, true);
+        g.fill(0, 0, width, 30, 0xB0000000);
+        g.fill(0, height - 32, width, height, 0xB0000000);
+        g.drawCenteredString(font, title, width / 2, 5, 0xFFFFFFFF);
+        g.drawCenteredString(font, Component.translatable("rumap.help"), width / 2, 17, 0xFFAAAAAA);
+        g.drawString(font, Component.translatable("rumap.coords", worldX(mouseX), worldZ(mouseY)),
+                6, height - 44, 0xFFFFFFFF);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
+        if (button == 1 && mouseY > 30 && mouseY < height - 32) {
+            int x = worldX(mouseX);
+            int z = worldZ(mouseY);
+            int y = minecraft.player.getBlockY();
+            if (minecraft.level.hasChunk(x >> 4, z >> 4) && !minecraft.level.dimensionType().hasCeiling()) {
+                y = minecraft.level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            }
+            minecraft.setScreen(new WaypointEditScreen(this, data, x, y, z));
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button == 0) {
+            centerX -= dragX / scale;
+            centerZ -= dragY / scale;
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY == 0) return false;
+        scale = Math.max(0.25, Math.min(8.0, scale * (scrollY > 0 ? 1.25 : 0.8)));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (RuMap.mapKey.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}
