@@ -3,9 +3,14 @@ package ru.rumap;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.IOException;
@@ -26,16 +31,32 @@ public class MapData {
 
     public static class Region {
         final NativeImage image;
-        final DynamicTexture texture;
-        final ResourceLocation id;
+        final TextureResources texture;
+        final Identifier id;
         boolean needsUpload = true;
         boolean needsSave = false;
 
-        Region(NativeImage image, ResourceLocation id) {
+        Region(NativeImage image, Identifier id) {
             this.image = image;
             this.id = id;
-            this.texture = new DynamicTexture(image);
-            Minecraft.getInstance().getTextureManager().register(id, texture);
+            var device = RenderSystem.getDevice();
+            // 5 = копирование в текстуру + чтение шейдером (как у ванильных карт)
+            GpuTexture gpu = device.createTexture(() -> id.toString(), 5, GpuFormat.RGBA8_UNORM, SIZE, SIZE, 1, 1);
+            this.texture = new TextureResources(gpu, device.createTextureView(gpu),
+                    RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
+            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        }
+
+        void upload() {
+            if (!needsUpload) return;
+            image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture.texture());
+            needsUpload = false;
+        }
+
+        void close() {
+            Minecraft.getInstance().getTextureManager().release(id);
+            texture.close();
+            image.close();
         }
     }
 
@@ -61,7 +82,7 @@ public class MapData {
         } else if (mc.getCurrentServer() != null) {
             world = "mp_" + mc.getCurrentServer().ip;
         }
-        return safe(world) + "/" + safe(mc.level.dimension().location().toString());
+        return safe(world) + "/" + safe(mc.level.dimension().identifier().toString());
     }
 
     private static String safe(String s) {
@@ -94,18 +115,18 @@ public class MapData {
             if (!create) return null;
             image = new NativeImage(SIZE, SIZE, true);
         }
-        r = new Region(image, ResourceLocation.fromNamespaceAndPath("rumap", "region/" + (counter++)));
+        r = new Region(image, Identifier.fromNamespaceAndPath("rumap", "region/" + (counter++)));
         regions.put(k, r);
         missing.remove(k);
         return r;
     }
 
-    public void setPixel(int x, int z, int abgr) {
+    public void setPixel(int x, int z, int argb) {
         Region r = region(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE), true);
         int px = Math.floorMod(x, SIZE);
         int pz = Math.floorMod(z, SIZE);
-        if (r.image.getPixelRGBA(px, pz) != abgr) {
-            r.image.setPixelRGBA(px, pz, abgr);
+        if (r.image.getPixel(px, pz) != argb) {
+            r.image.setPixel(px, pz, argb);
             r.needsUpload = true;
             r.needsSave = true;
         }
@@ -130,7 +151,7 @@ public class MapData {
     public void close() {
         save();
         for (Region r : regions.values()) {
-            Minecraft.getInstance().getTextureManager().release(r.id);
+            r.close();
         }
         regions.clear();
     }

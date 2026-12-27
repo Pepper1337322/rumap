@@ -1,10 +1,19 @@
 {
   "schemaVersion": 1,
   "id": "rumap",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "name": "Русская миникарта",
   "description": "Миникарта, большая карта и метки на русском языке",
   "environment": "client",
-  "entrypoints": { "client": ["ru.rumap.RuMap"] },
-  "depends": { "fabricloader": ">=0.16.0", "minecraft": "~1.21.1", "java": ">=21", "fabric-api": "*" }
+  "entrypoints": {
+    "client": [
+      "ru.rumap.RuMap"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.4",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
 }
