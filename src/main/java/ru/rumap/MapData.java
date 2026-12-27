@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,19 +35,19 @@ public class MapData {
         final NativeImage image;  // то, что видно на экране
         final TextureResources texture;
         final Identifier id;
+        final BitSet dirty = new BitSet(SIZE * SIZE); // блоки, которые надо перекрасить
         int style = -1;
-        boolean needsUpload = true;
         boolean needsSave = false;
 
         Region(NativeImage raw, Identifier id) {
             this.raw = raw;
-            this.image = new NativeImage(SIZE, SIZE, true);
+            this.image = new NativeImage(SIZE * 2, SIZE * 2, true); // 2x2 пикселя на блок
             this.id = id;
             var device = RenderSystem.getDevice();
             // 5 = копирование в текстуру + чтение шейдером (как у ванильных карт)
-            GpuTexture gpu = device.createTexture(() -> id.toString(), 5, GpuFormat.RGBA8_UNORM, SIZE, SIZE, 1, 1);
+            GpuTexture gpu = device.createTexture(() -> id.toString(), 5, GpuFormat.RGBA8_UNORM, SIZE * 2, SIZE * 2, 1, 1);
             this.texture = new TextureResources(gpu, device.createTextureView(gpu),
-                    RenderSystem.getSamplerCache().getRepeat(FilterMode.NEAREST));
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         }
 
@@ -124,12 +125,9 @@ public class MapData {
         return r == null ? 0 : r.raw.getPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE));
     }
 
-    private void repaint(int x, int z) {
+    private void markDirty(int x, int z) {
         Region r = regions.get(pack(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE)));
-        if (r == null) return;
-        int color = MapStyle.color(Settings.get().style, rawAt(x, z), rawAt(x, z - 1), rawAt(x - 1, z));
-        r.image.setPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE), color);
-        r.needsUpload = true;
+        if (r != null) r.dirty.set(Math.floorMod(z, SIZE) * SIZE + Math.floorMod(x, SIZE));
     }
 
     public void set(int x, int z, int value) {
@@ -139,25 +137,33 @@ public class MapData {
         if (r.raw.getPixel(px, pz) != value) {
             r.raw.setPixel(px, pz, value);
             r.needsSave = true;
-            repaint(x, z);
-            repaint(x, z + 1);
-            repaint(x + 1, z);
+            // Цвет соседей тоже зависит от этого блока.
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) markDirty(x + dx, z + dz);
+            }
         }
     }
 
-    /** Перед отрисовкой: перекрашивает участок при смене стиля и отправляет его в видеокарту. */
+    /** Перед отрисовкой: перекрашивает изменившиеся блоки и отправляет участок в видеокарту. */
     public void prepare(Region r, int rx, int rz) {
         int style = Settings.get().style;
         if (r.style != style) {
             r.style = style;
-            for (int x = 0; x < SIZE; x++) {
-                for (int z = 0; z < SIZE; z++) repaint(rx * SIZE + x, rz * SIZE + z);
-            }
+            r.dirty.set(0, SIZE * SIZE);
         }
-        if (r.needsUpload) {
-            r.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), r.texture.texture());
-            r.needsUpload = false;
+        if (r.dirty.isEmpty()) return;
+        int[] out = new int[4];
+        for (int i = r.dirty.nextSetBit(0); i >= 0; i = r.dirty.nextSetBit(i + 1)) {
+            int x = i % SIZE;
+            int z = i / SIZE;
+            MapStyle.paint(style, this::rawAt, rx * SIZE + x, rz * SIZE + z, out);
+            r.image.setPixel(x * 2, z * 2, out[0]);
+            r.image.setPixel(x * 2 + 1, z * 2, out[1]);
+            r.image.setPixel(x * 2, z * 2 + 1, out[2]);
+            r.image.setPixel(x * 2 + 1, z * 2 + 1, out[3]);
         }
+        r.dirty.clear();
+        r.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), r.texture.texture());
     }
 
     public void save() {

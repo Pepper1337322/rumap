@@ -2,9 +2,16 @@ package ru.rumap;
 
 import net.minecraft.world.level.material.MapColor;
 
-/** Превращает сырые данные о местности в цвет пикселя выбранного стиля. */
+/** Превращает сырые данные о местности в цвета выбранного стиля. */
 public final class MapStyle {
     private MapStyle() {}
+
+    public static final int CARTOON = 0, SMOOTH = 1, CLASSIC = 2, PARCHMENT = 3;
+
+    /** Даёт сырое значение блока по мировым координатам, 0: ещё не изучен. */
+    public interface Source {
+        int raw(int x, int z);
+    }
 
     public static int encode(int colorId, int y, int depth) {
         int h = Math.max(0, Math.min(4095, y + 2048));
@@ -15,56 +22,143 @@ public final class MapStyle {
     private static int height(int raw) { return (((raw >> 4) & 0xF) << 8 | ((raw >> 8) & 0xFF)) - 2048; }
     private static int depth(int raw) { return raw & 0xF; }
 
-    /** north и west равны 0, если соседний блок ещё не изучен. */
-    public static int color(int style, int raw, int north, int west) {
-        if (raw == 0) return 0;
-        int y = height(raw);
-        int ny = north == 0 ? y : height(north);
-        int wy = west == 0 ? y : height(west);
-        MapColor map = MapColor.byId(colorId(raw));
-        boolean water = map == MapColor.WATER;
-        return switch (style) {
-            case 1 -> classic(map, water, y, ny, depth(raw));
-            case 2 -> parchment(map, water, y, ny, wy, north, west);
-            default -> relief(map, water, y, ny, wy, depth(raw));
-        };
+    /** Заполняет out четырьмя пикселями блока: верх-лево, верх-право, низ-лево, низ-право. */
+    public static void paint(int style, Source src, int x, int z, int[] out) {
+        int raw = src.raw(x, z);
+        if (raw == 0) {
+            out[0] = out[1] = out[2] = out[3] = 0;
+            return;
+        }
+        if (style == CLASSIC || style == PARCHMENT) {
+            int north = src.raw(x, z - 1);
+            int west = src.raw(x - 1, z);
+            int c = style == CLASSIC ? classic(raw, north) : parchment(raw, north, west);
+            out[0] = out[1] = out[2] = out[3] = c;
+            return;
+        }
+        // Мягкие стили: убираем одиночные пятна и скругляем углы между цветами.
+        int p = smoothId(src, x, z);
+        int a = smoothId(src, x, z - 1), b = smoothId(src, x + 1, z);
+        int c = smoothId(src, x - 1, z), d = smoothId(src, x, z + 1);
+        a = a < 0 ? p : a;
+        b = b < 0 ? p : b;
+        c = c < 0 ? p : c;
+        d = d < 0 ? p : d;
+        out[0] = soft(style, src, x, z, c == a && c != d && a != b ? a : p);
+        out[1] = soft(style, src, x, z, a == b && a != c && b != d ? b : p);
+        out[2] = soft(style, src, x, z, d == c && d != b && c != a ? c : p);
+        out[3] = soft(style, src, x, z, b == d && b != a && d != c ? d : p);
+        if (style == CARTOON && p != MapColor.WATER.id) {
+            // Обрыв: тёмная нижняя кромка, чтобы холмы и деревья выглядели объёмно.
+            int south = src.raw(x, z + 1);
+            if (south != 0 && height(raw) - height(south) >= 3) {
+                out[2] = shade(out[2], 0.62);
+                out[3] = shade(out[3], 0.62);
+            }
+        }
     }
 
-    private static int classic(MapColor map, boolean water, int y, int ny, int depth) {
+    /** Самый частый цвет в квадрате 3x3, или -1 для неизученного блока. */
+    private static int smoothId(Source src, int x, int z) {
+        int raw = src.raw(x, z);
+        if (raw == 0) return -1;
+        int own = colorId(raw);
+        int[] ids = new int[9];
+        int n = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int r = src.raw(x + dx, z + dz);
+                if (r != 0) ids[n++] = colorId(r);
+            }
+        }
+        int best = own, bestCount = 0, ownCount = 0;
+        for (int i = 0; i < n; i++) {
+            int count = 0;
+            for (int j = 0; j < n; j++) if (ids[j] == ids[i]) count++;
+            if (ids[i] == own) ownCount = count;
+            if (count > bestCount) {
+                best = ids[i];
+                bestCount = count;
+            }
+        }
+        // Меняем цвет только у одиночек, чтобы не пропадали тропинки и реки.
+        return ownCount <= 2 && bestCount >= 5 ? best : own;
+    }
+
+    private static int soft(int style, Source src, int x, int z, int id) {
+        boolean cartoon = style == CARTOON;
+        MapColor map = MapColor.byId(id);
+        int raw = src.raw(x, z);
+        if (map == MapColor.WATER) {
+            int sum = 0, n = 0;
+            boolean coast = false;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    int r = src.raw(x + dx, z + dz);
+                    if (r == 0) continue;
+                    sum += depth(r);
+                    n++;
+                    if (colorId(r) != MapColor.WATER.id) coast = true;
+                }
+            }
+            double depth = n == 0 ? 0 : (double) sum / n;
+            if (cartoon) {
+                if (coast) return 0xFFBDEBFF; // белая пена у берега
+                return depth > 5 ? 0xFF3A8FDB : 0xFF55B8F2;
+            }
+            return 0xFF000000 | mix(0x5AA7D6, 0x23508C, Math.min(1.0, depth / 12.0));
+        }
+
+        int base = map.col;
+        if (map == MapColor.GRASS) base = cartoon ? 0x92D454 : 0x79A854;
+        else if (map == MapColor.PLANT) base = cartoon ? 0x4EA83D : 0x487F3A;
+        else if (map == MapColor.SAND) base = cartoon ? 0xFFE59C : 0xD9CA95;
+        else if (map == MapColor.STONE) base = cartoon ? 0xB6BAC4 : 0x90908E;
+        else if (map == MapColor.SNOW) base = cartoon ? 0xFFFFFF : 0xEEF2F4;
+        else if (map == MapColor.DIRT) base = cartoon ? 0xCB905A : 0x927053;
+        else if (map == MapColor.WOOD) base = cartoon ? 0xC08A4C : 0x8E7047;
+        else if (map == MapColor.ICE) base = cartoon ? 0xC2E8FF : 0xA8C8E8;
+
+        // Наклон считаем по нескольким соседям, поэтому тени получаются плавными.
+        int y = height(raw);
+        double slope = 0;
+        for (int i = 1; i <= 2; i++) {
+            int r = src.raw(x - i, z - i);
+            if (r != 0) slope += (double) (y - height(r)) / i;
+        }
+        double f;
+        if (cartoon) {
+            f = slope > 1.2 ? 1.12 : slope < -1.2 ? 0.82 : 1.0; // три ровных тона
+        } else {
+            f = Math.max(0.75, Math.min(1.2, 1.0 + slope * 0.06 + (y - 64) * 0.0018));
+        }
+        return shade(base, f);
+    }
+
+    private static int classic(int raw, int north) {
+        MapColor map = MapColor.byId(colorId(raw));
+        int y = height(raw);
+        int ny = north == 0 ? y : height(north);
         double f = 220 / 255.0;
-        if (water) f = depth <= 2 ? 1.0 : depth <= 6 ? 220 / 255.0 : 180 / 255.0;
+        if (map == MapColor.WATER) f = depth(raw) <= 2 ? 1.0 : depth(raw) <= 6 ? 220 / 255.0 : 180 / 255.0;
         else if (y > ny) f = 1.0;
         else if (y < ny) f = 180 / 255.0;
         return shade(map.col, f);
     }
 
-    private static int relief(MapColor map, boolean water, int y, int ny, int wy, int depth) {
-        int base = map.col;
-        if (map == MapColor.GRASS) base = 0x6FA044;
-        else if (map == MapColor.PLANT) base = 0x3F7A32;
-        else if (map == MapColor.SAND) base = 0xDCCB92;
-        else if (map == MapColor.STONE) base = 0x8A8A8A;
-        else if (map == MapColor.SNOW) base = 0xF2F6F8;
-        else if (map == MapColor.DIRT) base = 0x8F6A47;
-        if (water) {
-            return 0xFF000000 | mix(0x4FA3D9, 0x1B3F7A, Math.min(1.0, depth / 10.0));
-        }
-        // Свет падает с северо-запада, высокие места чуть светлее.
-        double f = 1.0 + (y - ny) * 0.13 + (y - wy) * 0.09 + (y - 64) * 0.0025;
-        return shade(base, Math.max(0.6, Math.min(1.3, f)));
-    }
-
-    private static int parchment(MapColor map, boolean water, int y, int ny, int wy, int north, int west) {
+    private static int parchment(int raw, int north, int west) {
+        boolean water = colorId(raw) == MapColor.WATER.id;
         boolean coast = (north != 0 && (colorId(north) == MapColor.WATER.id) != water)
                 || (west != 0 && (colorId(west) == MapColor.WATER.id) != water);
         if (coast) return 0xFF5A4028;
         if (water) return 0xFFA9B4A4;
-        int c = map.col;
+        int c = MapColor.byId(colorId(raw)).col;
         double light = (((c >> 16) & 0xFF) * 0.3 + ((c >> 8) & 0xFF) * 0.59 + (c & 0xFF) * 0.11) / 255.0;
-        int rgb = mix(0x9C7A4C, 0xEAD9AE, light);
+        int level = Math.floorDiv(height(raw), 8);
         // Линии высот через каждые 8 блоков.
-        boolean contour = Math.floorDiv(y, 8) != Math.floorDiv(ny, 8) || Math.floorDiv(y, 8) != Math.floorDiv(wy, 8);
-        return shade(rgb, contour ? 0.72 : 1.0);
+        boolean contour = (north != 0 && level != Math.floorDiv(height(north), 8))
+                || (west != 0 && level != Math.floorDiv(height(west), 8));
+        return shade(mix(0x9C7A4C, 0xEAD9AE, light), contour ? 0.72 : 1.0);
     }
 
     private static int shade(int rgb, double f) {

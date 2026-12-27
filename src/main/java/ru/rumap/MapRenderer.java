@@ -56,15 +56,16 @@ public final class MapRenderer {
             return new double[] {midX + dx * cos - dz * sin, midY + dx * sin + dz * cos};
         };
 
-        // Точка спавна и её чанк (только в обычном мире).
+        // Зона спавна: квадрат 21x21, в котором игра возрождает игрока без кровати.
         var respawn = mc.level.getRespawnData();
         if (mc.level.dimension() == Level.OVERWORLD && respawn.dimension() == Level.OVERWORLD) {
             BlockPos spawn = respawn.pos();
-            double[] corner = screen.apply((spawn.getX() >> 4) * 16.0, (spawn.getZ() >> 4) * 16.0);
-            int side = Math.max(4, (int) Math.round(16 * scale));
+            double[] corner = screen.apply(spawn.getX() - 10.0, spawn.getZ() - 10.0);
+            int side = Math.max(4, (int) Math.round(21 * scale));
             g.pose().pushMatrix();
             g.pose().translate((float) corner[0], (float) corner[1]);
             g.pose().rotate(angle);
+            g.fill(0, 0, side, side, 0x30FFD700);
             g.outline(0, 0, side, side, 0xFFFFD700);
             g.pose().popMatrix();
             double[] p = screen.apply(spawn.getX() + 0.5, spawn.getZ() + 0.5);

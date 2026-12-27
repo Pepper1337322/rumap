@@ -6,7 +6,7 @@
   "key.rumap.zoom_in": "Приблизить миникарту",
   "key.rumap.zoom_out": "Отдалить миникарту",
   "rumap.title": "Карта мира",
-  "rumap.spawn": "Точка спавна",
+  "rumap.spawn": "Зона спавна",
   "rumap.coords": "X: %s  Z: %s",
   "rumap.help": "ЛКМ: двигать | колесо: масштаб | ПКМ: метка (по метке: изменить, удалить) | М: закрыть",
   "rumap.waypoints": "Метки",
@@ -37,11 +37,12 @@
   "rumap.size.1": "средняя",
   "rumap.size.2": "большая",
   "rumap.set.style": "Стиль карты: %s",
-  "rumap.style.0": "рельеф",
-  "rumap.style.1": "классика",
-  "rumap.style.2": "пергамент",
+  "rumap.style.0": "мультяшный",
+  "rumap.style.1": "плавный",
+  "rumap.style.2": "классика",
   "rumap.set.rotate": "Поворот миникарты: %s",
   "rumap.set.markers": "Метки в мире: %s",
   "rumap.on": "вкл",
-  "rumap.off": "выкл"
+  "rumap.off": "выкл",
+  "rumap.style.3": "пергамент"
 }

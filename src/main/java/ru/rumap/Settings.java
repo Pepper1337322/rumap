@@ -8,11 +8,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class Settings {
-    public static final int[] SIZES = {56, 72, 88};
-    public static final int STYLES = 3;
+    public static final int[] SIZES = {48, 60, 76};
+    public static final int STYLES = 4;
 
     public int size = 1;          // 0 маленькая, 1 средняя, 2 большая
-    public int style = 0;         // 0 рельеф, 1 классика, 2 пергамент
+    public int style = 0;         // 0 мультяшный, 1 плавный, 2 классика, 3 пергамент
     public boolean rotate = true;
     public boolean worldMarkers = false;
 

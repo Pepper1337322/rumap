@@ -87,14 +87,14 @@ public class RuMap implements ClientModInitializer {
         if (!showMinimap) return;
 
         int size = Settings.SIZES[settings.size];
-        int border = 10;
-        int left = border + 4;
-        int top = border + 4;
+        int border = 3;
+        int left = 8;
+        int top = 8;
 
-        // Рамка: тёмная кромка, деревянная полоса, тёмная кромка.
-        g.fill(left - border, top - border, left + size + border, top + size + border, 0xFF1E140B);
-        g.fill(left - border + 1, top - border + 1, left + size + border - 1, top + size + border - 1, 0xFF6B4A2A);
-        g.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xFF1E140B);
+        // Тонкая рамка: тёмная кромка и светлая полоска.
+        g.fill(left - border, top - border, left + size + border, top + size + border, 0xAA000000);
+        g.fill(left - border + 1, top - border + 1, left + size + border - 1, top + size + border - 1, 0xFFD8C9A3);
+        g.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xAA000000);
 
         float angle = settings.rotate ? (float) -Math.toRadians(mc.player.getYRot() + 180f) : 0f;
         MapRenderer.draw(g, data, left, top, size, size, mc.player.getX(), mc.player.getZ(), zoom, angle, false);
@@ -103,7 +103,7 @@ public class RuMap implements ClientModInitializer {
         String[] letters = {"С", "В", "Ю", "З"};
         float midX = left + size / 2f;
         float midY = top + size / 2f;
-        float reach = size / 2f + border / 2f;
+        float reach = size / 2f;
         for (int i = 0; i < 4; i++) {
             double a = angle + i * Math.PI / 2;
             double x = Math.sin(a);
@@ -115,7 +115,7 @@ public class RuMap implements ClientModInitializer {
 
         Component coords = Component.translatable("rumap.coords", mc.player.getBlockX(), mc.player.getBlockZ());
         int textX = Math.max((int) midX, mc.font.width(coords) / 2 + 2);
-        g.centeredText(mc.font, coords, textX, top + size + border + 3, 0xFFFFFFFF);
+        g.centeredText(mc.font, coords, textX, top + size + border + 6, 0xFFFFFFFF);
     }
 
     /** Значки меток прямо в мире: имя и расстояние. */
