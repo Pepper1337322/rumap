@@ -21,10 +21,10 @@ public class Scanner {
         ChunkPos center = mc.player.chunkPosition();
 
         // Чанк под игроком обновляется всегда.
-        scan(mc, level, data, center.x, center.z);
+        scan(mc, level, data, center.x(), center.z());
         for (int i = 0; i < CHUNKS_PER_TICK; i++) {
             index = (index + 1) % (side * side);
-            scan(mc, level, data, center.x - radius + index % side, center.z - radius + index / side);
+            scan(mc, level, data, center.x() - radius + index % side, center.z() - radius + index / side);
         }
     }
 
@@ -50,7 +50,7 @@ public class Scanner {
                     else if (y < previous) shade = MapColor.Brightness.LOW;
                 }
                 previous = y;
-                if (color != MapColor.NONE) data.setPixel(x, z, color.calculateRGBColor(shade));
+                if (color != MapColor.NONE) data.setPixel(x, z, color.calculateARGBColor(shade));
             }
         }
     }
@@ -58,10 +58,10 @@ public class Scanner {
     /** Высота верхнего видимого блока. В Незере ищет пол на уровне игрока. */
     private int surface(Minecraft mc, ClientLevel level, ChunkAccess chunk, BlockPos.MutableBlockPos pos,
                         int x, int z, boolean ceiling) {
-        int min = level.getMinBuildHeight();
+        int min = level.getMinY();
         int y;
         if (ceiling) {
-            y = Math.min(mc.player.getBlockY() + 1, level.getMaxBuildHeight() - 1);
+            y = Math.min(mc.player.getBlockY() + 1, level.getMaxY());
             while (y > min && !chunk.getBlockState(pos.set(x, y, z)).isAir()) {
                 y--;
                 if (y < mc.player.getBlockY() - 16) return mc.player.getBlockY() + 1;

@@ -1,6 +1,6 @@
 package ru.rumap;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -59,22 +59,22 @@ public class WaypointListScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        super.render(g, mouseX, mouseY, partial);
-        g.drawCenteredString(font, title, width / 2, 12, 0xFFFFFFFF);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        g.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
         if (data.waypoints.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("rumap.empty"), width / 2, 50, 0xFFAAAAAA);
+            g.centeredText(font, Component.translatable("rumap.empty"), width / 2, 50, 0xFFAAAAAA);
         }
         for (int i = 0; i < perPage() && page * perPage() + i < data.waypoints.size(); i++) {
             Waypoint w = data.waypoints.get(page * perPage() + i);
             String line = w.name + " (" + w.x + ", " + w.y + ", " + w.z + ")";
-            g.drawString(font, font.plainSubstrByWidth(line, 210), width / 2 - 176, 38 + i * 24, w.argb());
+            g.text(font, font.plainSubstrByWidth(line, 210), width / 2 - 176, 38 + i * 24, w.argb());
         }
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

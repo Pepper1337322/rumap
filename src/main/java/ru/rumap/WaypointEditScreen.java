@@ -1,9 +1,10 @@
 package ru.rumap;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 public class WaypointEditScreen extends Screen {
@@ -63,24 +64,24 @@ public class WaypointEditScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
-        super.render(g, mouseX, mouseY, partial);
-        g.drawCenteredString(font, title, width / 2, height / 2 - 60, 0xFFFFFFFF);
-        g.drawCenteredString(font, "X: " + x + "  Y: " + y + "  Z: " + z, width / 2, height / 2 - 46, 0xFFAAAAAA);
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        super.extractRenderState(g);
+        g.centeredText(font, title, width / 2, height / 2 - 60, 0xFFFFFFFF);
+        g.centeredText(font, "X: " + x + "  Y: " + y + "  Z: " + z, width / 2, height / 2 - 46, 0xFFAAAAAA);
     }
 
     @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == 257 || keyCode == 335) { // Enter
+    public boolean keyPressed(KeyEvent event) {
+        if (event.isConfirmation()) { // Enter
             save();
             return true;
         }
-        return super.keyPressed(keyCode, scanCode, modifiers);
+        return super.keyPressed(event);
     }
 
     @Override
     public void onClose() {
-        minecraft.setScreen(parent);
+        minecraft.gui.setScreen(parent);
     }
 
     @Override

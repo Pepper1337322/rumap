@@ -1,5 +1,5 @@
 {
-  "category.rumap": "Русская миникарта",
+  "key.category.rumap.main": "Русская миникарта",
   "key.rumap.map": "Открыть большую карту",
   "key.rumap.waypoint": "Поставить метку здесь",
   "key.rumap.toggle": "Показать или скрыть миникарту",
