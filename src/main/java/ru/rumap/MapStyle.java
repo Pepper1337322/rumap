@@ -22,18 +22,20 @@ public final class MapStyle {
     private static int height(int raw) { return (((raw >> 4) & 0xF) << 8 | ((raw >> 8) & 0xFF)) - 2048; }
     private static int depth(int raw) { return raw & 0xF; }
 
-    /** Заполняет out четырьмя пикселями блока: верх-лево, верх-право, низ-лево, низ-право. */
+    /** Пикселей на сторону одного блока. */
+    public static final int DETAIL = 4;
+
+    /** Заполняет out (DETAIL x DETAIL, построчно) пикселями одного блока. */
     public static void paint(int style, Source src, int x, int z, int[] out) {
         int raw = src.raw(x, z);
         if (raw == 0) {
-            out[0] = out[1] = out[2] = out[3] = 0;
+            java.util.Arrays.fill(out, 0);
             return;
         }
         if (style == CLASSIC || style == PARCHMENT) {
             int north = src.raw(x, z - 1);
             int west = src.raw(x - 1, z);
-            int c = style == CLASSIC ? classic(raw, north) : parchment(raw, north, west);
-            out[0] = out[1] = out[2] = out[3] = c;
+            java.util.Arrays.fill(out, style == CLASSIC ? classic(raw, north) : parchment(raw, north, west));
             return;
         }
         // Мягкие стили: убираем одиночные пятна и скругляем углы между цветами.
@@ -44,18 +46,27 @@ public final class MapStyle {
         b = b < 0 ? p : b;
         c = c < 0 ? p : c;
         d = d < 0 ? p : d;
-        out[0] = soft(style, src, x, z, c == a && c != d && a != b ? a : p);
-        out[1] = soft(style, src, x, z, a == b && a != c && b != d ? b : p);
-        out[2] = soft(style, src, x, z, d == c && d != b && c != a ? c : p);
-        out[3] = soft(style, src, x, z, b == d && b != a && d != c ? d : p);
-        if (style == CARTOON && p != MapColor.WATER.id) {
-            // Обрыв: тёмная нижняя кромка, чтобы холмы и деревья выглядели объёмно.
+        java.util.Arrays.fill(out, soft(style, src, x, z, p));
+        int e = DETAIL - 1;
+        if (c == a && c != d && a != b) corner(out, 0, 0, 1, 1, soft(style, src, x, z, a));
+        if (a == b && a != c && b != d) corner(out, e, 0, -1, 1, soft(style, src, x, z, b));
+        if (d == c && d != b && c != a) corner(out, 0, e, 1, -1, soft(style, src, x, z, c));
+        if (b == d && b != a && d != c) corner(out, e, e, -1, -1, soft(style, src, x, z, d));
+        if (p != MapColor.WATER.id) {
+            // Обрыв: тёмная нижняя кромка, чтобы холмы и деревья читались чётче.
             int south = src.raw(x, z + 1);
-            if (south != 0 && height(raw) - height(south) >= 3) {
-                out[2] = shade(out[2], 0.62);
-                out[3] = shade(out[3], 0.62);
+            if (south != 0 && height(raw) - height(south) >= 2) {
+                double dark = style == CARTOON ? 0.62 : 0.75;
+                for (int i = DETAIL * e; i < DETAIL * DETAIL; i++) out[i] = shade(out[i], dark);
             }
         }
+    }
+
+    /** Красит треугольник из трёх пикселей в углу блока. */
+    private static void corner(int[] out, int px, int py, int stepX, int stepY, int color) {
+        out[py * DETAIL + px] = color;
+        out[py * DETAIL + px + stepX] = color;
+        out[(py + stepY) * DETAIL + px] = color;
     }
 
     /** Самый частый цвет в квадрате 3x3, или -1 для неизученного блока. */

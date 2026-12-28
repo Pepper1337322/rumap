@@ -74,8 +74,8 @@ public class WorldMapScreen extends Screen {
         MapRenderer.draw(g, data, 0, 0, width, height, centerX, centerZ, scale, 0f, true);
         g.fill(0, 0, width, 30, 0xB0000000);
         g.fill(0, height - 32, width, height, 0xB0000000);
-        g.centeredText(font, title, width / 2, 5, 0xFFFFFFFF);
-        g.centeredText(font, Component.translatable("rumap.help"), width / 2, 17, 0xFFAAAAAA);
+        g.centeredText(font, Component.translatable("rumap.help"), width / 2, 6, 0xFFAAAAAA);
+        g.centeredText(font, Component.translatable("rumap.help2"), width / 2, 18, 0xFFAAAAAA);
         g.text(font, Component.translatable("rumap.coords", worldX(cursorX), worldZ(cursorY)),
                 6, height - 44, 0xFFFFFFFF);
     }

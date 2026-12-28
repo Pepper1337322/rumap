@@ -29,6 +29,7 @@ public final class MapRenderer {
         double halfH = height / 2.0 / scale;
         if (angle != 0) halfW = halfH = Math.hypot(halfW, halfH);
         int size = MapData.SIZE;
+        data.newFrame();
         int minRx = Math.floorDiv((int) Math.floor(centerX - halfW), size);
         int maxRx = Math.floorDiv((int) Math.floor(centerX + halfW), size);
         int minRz = Math.floorDiv((int) Math.floor(centerZ - halfH), size);
@@ -69,7 +70,11 @@ public final class MapRenderer {
             g.outline(0, 0, side, side, 0xFFFFD700);
             g.pose().popMatrix();
             double[] p = screen.apply(spawn.getX() + 0.5, spawn.getZ() + 0.5);
-            marker(g, p[0], p[1], 0xFFFFD700, labels ? Component.translatable("rumap.spawn") : null);
+            marker(g, p[0], p[1], 0xFFFFD700, null);
+            if (labels) {
+                // Подпись под точкой, чтобы не налезала на имена меток.
+                g.centeredText(mc.font, Component.translatable("rumap.spawn"), (int) p[0], (int) p[1] + 6, 0xFFFFD700);
+            }
         }
 
         for (Waypoint w : data.waypoints) {

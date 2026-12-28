@@ -37,15 +37,17 @@ public class MapData {
         final Identifier id;
         final BitSet dirty = new BitSet(SIZE * SIZE); // блоки, которые надо перекрасить
         int style = -1;
+        long uploaded = 0;
+        boolean pending = false;
         boolean needsSave = false;
 
         Region(NativeImage raw, Identifier id) {
             this.raw = raw;
-            this.image = new NativeImage(SIZE * 2, SIZE * 2, true); // 2x2 пикселя на блок
+            this.image = new NativeImage(SIZE * MapStyle.DETAIL, SIZE * MapStyle.DETAIL, true);
             this.id = id;
             var device = RenderSystem.getDevice();
             // 5 = копирование в текстуру + чтение шейдером (как у ванильных карт)
-            GpuTexture gpu = device.createTexture(() -> id.toString(), 5, GpuFormat.RGBA8_UNORM, SIZE * 2, SIZE * 2, 1, 1);
+            GpuTexture gpu = device.createTexture(() -> id.toString(), 5, GpuFormat.RGBA8_UNORM, SIZE * MapStyle.DETAIL, SIZE * MapStyle.DETAIL, 1, 1);
             this.texture = new TextureResources(gpu, device.createTextureView(gpu),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
@@ -144,6 +146,14 @@ public class MapData {
         }
     }
 
+    private static final int BUDGET = 16000; // блоков за кадр, чтобы игра не подвисала
+    private int budget = BUDGET;
+
+    /** Вызывается один раз перед отрисовкой карты. */
+    public void newFrame() {
+        budget = BUDGET;
+    }
+
     /** Перед отрисовкой: перекрашивает изменившиеся блоки и отправляет участок в видеокарту. */
     public void prepare(Region r, int rx, int rz) {
         int style = Settings.get().style;
@@ -151,19 +161,24 @@ public class MapData {
             r.style = style;
             r.dirty.set(0, SIZE * SIZE);
         }
-        if (r.dirty.isEmpty()) return;
-        int[] out = new int[4];
-        for (int i = r.dirty.nextSetBit(0); i >= 0; i = r.dirty.nextSetBit(i + 1)) {
+        final int d = MapStyle.DETAIL;
+        int[] out = new int[d * d];
+        for (int i = r.dirty.nextSetBit(0); i >= 0 && budget > 0; i = r.dirty.nextSetBit(i + 1)) {
             int x = i % SIZE;
             int z = i / SIZE;
             MapStyle.paint(style, this::rawAt, rx * SIZE + x, rz * SIZE + z, out);
-            r.image.setPixel(x * 2, z * 2, out[0]);
-            r.image.setPixel(x * 2 + 1, z * 2, out[1]);
-            r.image.setPixel(x * 2, z * 2 + 1, out[2]);
-            r.image.setPixel(x * 2 + 1, z * 2 + 1, out[3]);
+            for (int k = 0; k < d * d; k++) r.image.setPixel(x * d + k % d, z * d + k / d, out[k]);
+            r.dirty.clear(i);
+            r.pending = true;
+            budget--;
         }
-        r.dirty.clear();
-        r.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), r.texture.texture());
+        // Текстура большая, поэтому отправляем её не чаще нескольких раз в секунду.
+        long now = System.currentTimeMillis();
+        if (r.pending && now - r.uploaded >= 200) {
+            r.image.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), r.texture.texture());
+            r.uploaded = now;
+            r.pending = false;
+        }
     }
 
     public void save() {
