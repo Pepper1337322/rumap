@@ -17,6 +17,7 @@ public class WorldMapScreen extends Screen {
     private double scale = 1.0;
     private boolean centered = false;
     private double cursorX, cursorY;
+    private boolean dragging = false; // ЛКМ нажата именно на карте
 
     public WorldMapScreen(MapData data) {
         super(Component.translatable("rumap.title"));
@@ -25,6 +26,7 @@ public class WorldMapScreen extends Screen {
 
     @Override
     protected void init() {
+        dragging = false;
         if (!centered) {
             centerX = minecraft.player.getX();
             centerZ = minecraft.player.getZ();
@@ -89,6 +91,10 @@ public class WorldMapScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
+        if (event.isLeftMouse()) {
+            dragging = true;
+            return true;
+        }
         if (event.isRightMouse() && event.y() > 30 && event.y() < height - 32) {
             Waypoint existing = waypointAt(event.x(), event.y());
             if (existing != null) {
@@ -108,8 +114,14 @@ public class WorldMapScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (event.isLeftMouse()) dragging = false;
+        return super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-        if (event.isLeftMouse()) {
+        if (dragging && event.isLeftMouse()) {
             cursorX = event.x();
             cursorY = event.y();
             centerX -= dragX / scale;
