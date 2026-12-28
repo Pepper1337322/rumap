@@ -43,6 +43,17 @@ public class SettingsScreen extends Screen {
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor g) {
+        if (parent instanceof WorldMapScreen map) {
+            if (map.width != width || map.height != height) map.init(width, height);
+            map.extractBackground(g);
+            g.fill(width / 2 - 112, height / 2 - 92, width / 2 + 112, height / 2 + 76, 0xD0101010);
+        } else {
+            super.extractBackground(g);
+        }
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
         g.centeredText(font, title, width / 2, height / 2 - 82, 0xFFFFFFFF);

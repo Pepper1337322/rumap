@@ -122,8 +122,16 @@ public class MapData {
         return r;
     }
 
+    private long lastKey;
+    private Region lastRegion;
+
     private int rawAt(int x, int z) {
-        Region r = regions.get(pack(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE)));
+        long k = pack(Math.floorDiv(x, SIZE), Math.floorDiv(z, SIZE));
+        if (k != lastKey || lastRegion == null) {
+            lastKey = k;
+            lastRegion = regions.get(k);
+        }
+        Region r = lastRegion;
         return r == null ? 0 : r.raw.getPixel(Math.floorMod(x, SIZE), Math.floorMod(z, SIZE));
     }
 
@@ -140,13 +148,13 @@ public class MapData {
             r.raw.setPixel(px, pz, value);
             r.needsSave = true;
             // Цвет соседей тоже зависит от этого блока.
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) markDirty(x + dx, z + dz);
+            for (int dx = -3; dx <= 3; dx++) {
+                for (int dz = -3; dz <= 3; dz++) markDirty(x + dx, z + dz);
             }
         }
     }
 
-    private static final int BUDGET = 16000; // блоков за кадр, чтобы игра не подвисала
+    private static final int BUDGET = 6000; // блоков за кадр, чтобы игра не подвисала
     private int budget = BUDGET;
 
     /** Вызывается один раз перед отрисовкой карты. */
@@ -204,6 +212,7 @@ public class MapData {
             r.close();
         }
         regions.clear();
+        lastRegion = null;
     }
 
     private void loadWaypoints() {

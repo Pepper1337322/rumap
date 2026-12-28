@@ -59,6 +59,17 @@ public class WaypointListScreen extends Screen {
     }
 
     @Override
+    public void extractBackground(GuiGraphicsExtractor g) {
+        if (parent instanceof WorldMapScreen map) {
+            if (map.width != width || map.height != height) map.init(width, height);
+            map.extractBackground(g);
+            g.fill(width / 2 - 186, 4, width / 2 + 186, height - 4, 0xD0101010);
+        } else {
+            super.extractBackground(g);
+        }
+    }
+
+    @Override
     public void extractRenderState(GuiGraphicsExtractor g) {
         super.extractRenderState(g);
         g.centeredText(font, title, width / 2, 12, 0xFFFFFFFF);
