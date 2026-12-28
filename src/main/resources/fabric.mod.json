@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "rumap",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "name": "Русская миникарта",
   "description": "Миникарта, большая карта и метки на русском языке",
   "environment": "client",

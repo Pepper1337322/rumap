@@ -87,14 +87,12 @@ public class RuMap implements ClientModInitializer {
         if (!showMinimap) return;
 
         int size = Settings.SIZES[settings.size];
-        int border = 3;
+        int border = 1;
         int left = 8;
         int top = 8;
 
-        // Тонкая рамка: тёмная кромка и светлая полоска.
-        g.fill(left - border, top - border, left + size + border, top + size + border, 0xAA000000);
-        g.fill(left - border + 1, top - border + 1, left + size + border - 1, top + size + border - 1, 0xFFD8C9A3);
-        g.fill(left - 1, top - 1, left + size + 1, top + size + 1, 0xAA000000);
+        // Тонкая чёрная рамка в один пиксель.
+        g.fill(left - border, top - border, left + size + border, top + size + border, 0xFF000000);
 
         float angle = settings.rotate ? (float) -Math.toRadians(mc.player.getYRot() + 180f) : 0f;
         MapRenderer.draw(g, data, left, top, size, size, mc.player.getX(), mc.player.getZ(), zoom, angle, false);
@@ -114,8 +112,15 @@ public class RuMap implements ClientModInitializer {
         }
 
         Component coords = Component.translatable("rumap.coords", mc.player.getBlockX(), mc.player.getBlockZ());
-        int textX = Math.max((int) midX, mc.font.width(coords) / 2 + 2);
-        g.centeredText(mc.font, coords, textX, top + size + border + 6, 0xFFFFFFFF);
+        // Мелкий шрифт: на один экранный пиксель меньше обычного, чтобы буквы не искажались.
+        double guiScale = mc.getWindow().getGuiScale();
+        float textScale = guiScale > 1 ? (float) ((guiScale - 1) / guiScale) : 1f;
+        float textX = Math.max(midX, mc.font.width(coords) * textScale / 2 + 2);
+        g.pose().pushMatrix();
+        g.pose().translate(textX, top + size + border + 6);
+        g.pose().scale(textScale, textScale);
+        g.centeredText(mc.font, coords, 0, 0, 0xFFFFFFFF);
+        g.pose().popMatrix();
     }
 
     /** Значки меток прямо в мире: имя и расстояние. */
