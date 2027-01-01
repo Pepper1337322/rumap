@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "easyhost",
+  "version": "1.0.0",
+  "name": "EasyHost",
+  "description": "Кнопка «Хост»: открыть мир для друзей через e4mc",
+  "environment": "client",
+  "entrypoints": { "client": ["easyhost.EasyHost"] },
+  "mixins": ["easyhost.mixins.json"],
+  "depends": { "minecraft": "1.20.1", "fabricloader": ">=0.15.0", "fabric-api": "*", "java": ">=17" }
+}
